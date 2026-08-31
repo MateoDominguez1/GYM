@@ -11,11 +11,18 @@ export type NavItem = {
   icon: string;
 };
 
-export const NAV_ITEMS: NavItem[] = [
+export const MOBILE_NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Home", icon: "🏠" },
   { href: "/progress", label: "Progress", icon: "📈" },
   { href: "/progress-photos", label: "Photos", icon: "📷" },
   { href: "/people", label: "People", icon: "👥" },
+];
+
+export const DESKTOP_NAV_ITEMS: NavItem[] = [
+  ...MOBILE_NAV_ITEMS,
+  { href: "/calendar", label: "Calendar", icon: "📅" },
+  { href: "/history", label: "History", icon: "🕘" },
+  { href: "/records", label: "Records", icon: "🏆" },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -27,7 +34,7 @@ export function DesktopNav() {
   return (
     <nav className="hidden w-56 shrink-0 flex-col gap-1 border-r border-border p-4 md:flex">
       <span className="mb-4 px-2 text-sm font-bold">AI Workout Coach</span>
-      {NAV_ITEMS.map((item) => (
+      {DESKTOP_NAV_ITEMS.map((item) => (
         <Link
           key={item.href}
           href={item.href}
@@ -55,7 +62,7 @@ export function MobileNav() {
   const pathname = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-surface md:hidden">
-      {NAV_ITEMS.map((item) => (
+      {MOBILE_NAV_ITEMS.map((item) => (
         <Link
           key={item.href}
           href={item.href}

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { logoutAction, resolveRecommendation } from "./actions";
 import { startWorkoutSession } from "@/app/(app)/workout/actions";
 import { getTodaysWorkoutDay, getWeekRange } from "@/lib/workout/today";
+import { computeWorkoutStreak } from "@/lib/progress/streak";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -30,7 +31,17 @@ export default async function DashboardPage() {
   const result = await getTodaysWorkoutDay(userId);
   const { start, end } = getWeekRange();
 
-  const [weeklyCompleted, latestWeight, todaysSession] = await Promise.all([
+  const weeklyGoal = profile.daysPerWeek ?? 3;
+  const estimatedMin = profile.sessionDurationMin ?? 60;
+
+  const [
+    weeklyCompleted,
+    latestWeight,
+    todaysSession,
+    weeklySessions,
+    weeklyPRCount,
+    streak,
+  ] = await Promise.all([
     prisma.workoutSession.count({
       where: { userId, completedAt: { gte: start, lt: end } },
     }),
@@ -48,10 +59,23 @@ export default async function DashboardPage() {
           orderBy: { startedAt: "desc" },
         })
       : null,
+    prisma.workoutSession.findMany({
+      where: { userId, completedAt: { gte: start, lt: end } },
+      include: { sets: { where: { completed: true } } },
+    }),
+    prisma.personalRecord.count({
+      where: { userId, achievedAt: { gte: start, lt: end } },
+    }),
+    computeWorkoutStreak(userId, weeklyGoal),
   ]);
 
-  const weeklyGoal = profile.daysPerWeek ?? 3;
-  const estimatedMin = profile.sessionDurationMin ?? 60;
+  const weeklyVolume = weeklySessions.reduce(
+    (sum, s) => sum + s.sets.reduce((setSum, set) => setSum + set.weightKg * set.reps, 0),
+    0
+  );
+  const weeklyDurationMin = Math.round(
+    weeklySessions.reduce((sum, s) => sum + (s.durationSec ?? 0), 0) / 60
+  );
 
   const pendingRecommendations = await prisma.aIRecommendation.findMany({
     where: { userId, status: "PENDING" },
@@ -140,13 +164,13 @@ export default async function DashboardPage() {
 
       <Card>
         <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
-          Weekly progress
+          This week
         </p>
-        <div className="mb-2 flex items-baseline gap-2">
+        <div className="mb-3 flex items-baseline gap-2">
           <span className="text-2xl font-bold">{weeklyCompleted}</span>
           <span className="text-muted">/ {weeklyGoal} workouts</span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-border">
+        <div className="mb-3 h-2 w-full overflow-hidden rounded-full bg-border">
           <div
             className="h-full bg-accent transition-all"
             style={{
@@ -154,7 +178,36 @@ export default async function DashboardPage() {
             }}
           />
         </div>
+        <div className="grid grid-cols-3 gap-2 text-center text-sm">
+          <div>
+            <p className="font-semibold">{Math.round(weeklyVolume)}kg</p>
+            <p className="text-xs text-muted">Volume</p>
+          </div>
+          <div>
+            <p className="font-semibold">{weeklyDurationMin}m</p>
+            <p className="text-xs text-muted">Duration</p>
+          </div>
+          <div>
+            <p className="font-semibold">{weeklyPRCount}</p>
+            <p className="text-xs text-muted">PRs</p>
+          </div>
+        </div>
+        {streak > 0 && (
+          <p className="mt-3 text-sm">🔥 {streak} week workout streak</p>
+        )}
       </Card>
+
+      <div className="grid grid-cols-3 gap-2 text-center text-sm">
+        <Link href="/calendar">
+          <Card className="py-3">📅 Calendar</Card>
+        </Link>
+        <Link href="/history">
+          <Card className="py-3">🕘 History</Card>
+        </Link>
+        <Link href="/records">
+          <Card className="py-3">🏆 Records</Card>
+        </Link>
+      </div>
 
       <Card>
         <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
