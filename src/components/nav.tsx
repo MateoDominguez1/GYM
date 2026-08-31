@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
+import { logoutAction } from "@/lib/actions/logout";
 
 export type NavItem = {
   href: string;
@@ -14,6 +15,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Home", icon: "🏠" },
   { href: "/progress", label: "Progress", icon: "📈" },
   { href: "/progress-photos", label: "Photos", icon: "📷" },
+  { href: "/people", label: "People", icon: "👥" },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -40,6 +42,11 @@ export function DesktopNav() {
           {item.label}
         </Link>
       ))}
+      <form action={logoutAction} className="mt-auto px-3 pt-4">
+        <button type="submit" className="text-xs text-muted underline">
+          Log out
+        </button>
+      </form>
     </nav>
   );
 }

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { completeOnboarding } from "./actions";
+import { logoutAction } from "@/lib/actions/logout";
 import type { OnboardingInput } from "@/lib/validations/onboarding";
 
 type ExerciseOption = { id: string; name: string; categoryName: string };
@@ -204,6 +205,11 @@ export function OnboardingWizard({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-6 px-4 py-10">
+      <form action={logoutAction} className="text-right">
+        <button type="submit" className="text-xs text-muted underline">
+          Log out
+        </button>
+      </form>
       {step > 0 && (
         <div className="flex gap-1">
           {STEP_TITLES.slice(1).map((_, i) => (

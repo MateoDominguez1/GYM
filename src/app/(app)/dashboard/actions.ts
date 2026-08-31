@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth, signOut } from "@/lib/auth";
+import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { logoutAction as sharedLogoutAction } from "@/lib/actions/logout";
 
 export async function logoutAction() {
-  await signOut({ redirectTo: "/login" });
+  await sharedLogoutAction();
 }
 
 export async function resolveRecommendation(
