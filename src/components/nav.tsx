@@ -20,6 +20,7 @@ export const MOBILE_NAV_ITEMS: NavItem[] = [
 
 export const DESKTOP_NAV_ITEMS: NavItem[] = [
   ...MOBILE_NAV_ITEMS,
+  { href: "/programs", label: "Programs", icon: "📋" },
   { href: "/calendar", label: "Calendar", icon: "📅" },
   { href: "/history", label: "History", icon: "🕘" },
   { href: "/records", label: "Records", icon: "🏆" },

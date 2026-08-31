@@ -197,7 +197,10 @@ export default async function DashboardPage() {
         )}
       </Card>
 
-      <div className="grid grid-cols-3 gap-2 text-center text-sm">
+      <div className="grid grid-cols-2 gap-2 text-center text-sm">
+        <Link href="/programs">
+          <Card className="py-3">📋 Programs</Card>
+        </Link>
         <Link href="/calendar">
           <Card className="py-3">📅 Calendar</Card>
         </Link>
