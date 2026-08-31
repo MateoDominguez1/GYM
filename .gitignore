@@ -42,3 +42,6 @@ next-env.d.ts
 
 # prisma generated client (regenerated via `npm install` / `prisma generate`)
 /src/generated
+
+# local filesystem storage fallback (progress photos in dev)
+/.local-storage

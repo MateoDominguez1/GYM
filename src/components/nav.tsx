@@ -13,6 +13,7 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Home", icon: "🏠" },
   { href: "/progress", label: "Progress", icon: "📈" },
+  { href: "/progress-photos", label: "Photos", icon: "📷" },
 ];
 
 function isActive(pathname: string, href: string) {
