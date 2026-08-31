@@ -273,6 +273,7 @@ model WorkoutExercise {
   tempo          String?
   targetRir      Int?
   targetRpe      Float?
+  removedAt      DateTime?
 
   sets WorkoutSet[]
 

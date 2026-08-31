@@ -1,13 +1,14 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { storage } from "@/lib/storage";
+import * as photoService from "@/lib/photos/service";
 
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+async function requireUserId() {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Not authenticated");
+  return session.user.id;
+}
 
 export type UploadPhotoState = { error?: string };
 
@@ -15,72 +16,37 @@ export async function uploadPhoto(
   _prev: UploadPhotoState,
   formData: FormData
 ): Promise<UploadPhotoState> {
-  const session = await auth();
-  if (!session?.user?.id) return { error: "Not authenticated" };
-  const userId = session.user.id;
+  const userId = await requireUserId();
 
   const file = formData.get("file");
   const angle = formData.get("angle");
   const notes = formData.get("notes");
 
-  if (!(file instanceof File) || file.size === 0) {
+  if (!(file instanceof File)) {
     return { error: "Choose a photo to upload" };
   }
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    return { error: "Only JPEG, PNG, or WEBP images are allowed" };
-  }
-  if (file.size > MAX_SIZE_BYTES) {
-    return { error: "Photo must be under 10MB" };
-  }
-  if (angle !== "FRONT" && angle !== "SIDE" && angle !== "BACK") {
-    return { error: "Invalid angle" };
-  }
 
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-  const key = `photos/${userId}/${randomUUID()}.${ext}`;
+  const result = await photoService.uploadPhoto(
+    userId,
+    file,
+    typeof angle === "string" ? angle : "",
+    typeof notes === "string" ? notes : undefined
+  );
 
-  await storage.upload(key, buffer, file.type);
-
-  const latestWeight = await prisma.weightEntry.findFirst({
-    where: { userId },
-    orderBy: { loggedAt: "desc" },
-  });
-
-  await prisma.progressPhoto.create({
-    data: {
-      userId,
-      storageKey: key,
-      angle,
-      notes: typeof notes === "string" && notes.trim() ? notes.trim() : null,
-      weightKgAtTime: latestWeight?.weightKg,
-    },
-  });
+  if (result.error) return { error: result.error };
 
   revalidatePath("/progress-photos");
   return {};
 }
 
 export async function deletePhoto(photoId: string) {
-  const session = await auth();
-  if (!session?.user?.id) return;
-
-  const photo = await prisma.progressPhoto.findUnique({ where: { id: photoId } });
-  if (!photo || photo.userId !== session.user.id) return;
-
-  await storage.delete(photo.storageKey);
-  await prisma.progressPhoto.delete({ where: { id: photoId } });
-
+  const userId = await requireUserId();
+  await photoService.deletePhoto(userId, photoId);
   revalidatePath("/progress-photos");
 }
 
 export async function setPhotoPrivacy(photoId: string, privacy: "PRIVATE" | "PEOPLE" | "PUBLIC") {
-  const session = await auth();
-  if (!session?.user?.id) return;
-
-  const photo = await prisma.progressPhoto.findUnique({ where: { id: photoId } });
-  if (!photo || photo.userId !== session.user.id) return;
-
-  await prisma.progressPhoto.update({ where: { id: photoId }, data: { privacy } });
+  const userId = await requireUserId();
+  await photoService.setPhotoPrivacy(userId, photoId, privacy);
   revalidatePath("/progress-photos");
 }

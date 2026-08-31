@@ -8,6 +8,7 @@ export async function getActiveProgram(userId: string) {
         orderBy: { order: "asc" },
         include: {
           exercises: {
+            where: { removedAt: null },
             orderBy: { order: "asc" },
             include: { exercise: true },
           },

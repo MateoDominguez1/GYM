@@ -61,7 +61,14 @@ export async function removeExercise(workoutExerciseId: string) {
   const userId = await requireUserId();
   await assertOwnsWorkoutExercise(userId, workoutExerciseId);
 
-  await prisma.workoutExercise.delete({ where: { id: workoutExerciseId } });
+  // Soft-delete: a WorkoutExercise a user has already logged sets against
+  // can't be hard-deleted without breaking that history (WorkoutSet has no
+  // onDelete: Cascade here on purpose — deleting a program exercise must
+  // never wipe past workout data).
+  await prisma.workoutExercise.update({
+    where: { id: workoutExerciseId },
+    data: { removedAt: new Date() },
+  });
   revalidatePath("/programs");
 }
 
@@ -95,7 +102,7 @@ export async function moveExercise(workoutDayId: string, workoutExerciseId: stri
   await assertOwnsDay(userId, workoutDayId);
 
   const exercises = await prisma.workoutExercise.findMany({
-    where: { workoutDayId },
+    where: { workoutDayId, removedAt: null },
     orderBy: { order: "asc" },
   });
 

@@ -20,6 +20,7 @@ export default async function WorkoutSessionPage({
       workoutDay: {
         include: {
           exercises: {
+            where: { removedAt: null },
             orderBy: { order: "asc" },
             include: { exercise: true },
           },
