@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { logoutAction, resolveRecommendation } from "./actions";
-import { startWorkoutSession } from "@/app/workout/actions";
+import { startWorkoutSession } from "@/app/(app)/workout/actions";
 import { getTodaysWorkoutDay, getWeekRange } from "@/lib/workout/today";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
