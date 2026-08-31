@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkAndRecordPRs } from "@/lib/prs/check-records";
+import { checkPlateauForSession } from "@/lib/ai/check-plateau";
 import { getWeekRange } from "@/lib/workout/today";
 
 async function requireUserId() {
@@ -116,6 +117,7 @@ export async function finishWorkoutSession(sessionId: string) {
   });
 
   await checkAndRecordPRs(userId, sessionId);
+  await checkPlateauForSession(userId, sessionId);
 
   redirect(`/workout/${sessionId}/summary`);
 }

@@ -57,6 +57,23 @@ export default async function WorkoutSessionPage({
         history
       );
 
+      const acceptedDeload = await prisma.aIRecommendation.findFirst({
+        where: {
+          userId,
+          type: "PLATEAU_DETECTED",
+          status: "ACCEPTED",
+          payload: { path: ["exerciseId"], equals: we.exerciseId },
+        },
+      });
+
+      if (acceptedDeload && history.length > 0) {
+        const lastWeight = Math.max(...history.map((s) => s.weightKg));
+        const deloadWeight = Math.round((lastWeight * 0.9) / 2.5) * 2.5;
+        suggestion.action = "decrease";
+        suggestion.suggestedWeightKg = deloadWeight;
+        suggestion.reason = `Deload as agreed after a plateau — try ${deloadWeight}kg and rebuild your reps from there.`;
+      }
+
       const existingSets = workoutSession.sets
         .filter((s) => s.workoutExerciseId === we.id)
         .map((s) => ({

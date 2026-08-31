@@ -2,7 +2,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { logoutAction } from "./actions";
+import { logoutAction, resolveRecommendation } from "./actions";
 import { startWorkoutSession } from "@/app/workout/actions";
 import { getTodaysWorkoutDay, getWeekRange } from "@/lib/workout/today";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,11 @@ export default async function DashboardPage() {
   const weeklyGoal = profile.daysPerWeek ?? 3;
   const estimatedMin = profile.sessionDurationMin ?? 60;
 
+  const pendingRecommendations = await prisma.aIRecommendation.findMany({
+    where: { userId, status: "PENDING" },
+    orderBy: { createdAt: "desc" },
+  });
+
   return (
     <main className="mx-auto max-w-lg space-y-5 px-4 py-8 pb-24">
       <div className="flex items-center justify-between">
@@ -97,6 +102,41 @@ export default async function DashboardPage() {
           </>
         )}
       </Card>
+
+      {pendingRecommendations.length > 0 && (
+        <div className="space-y-3">
+          {pendingRecommendations.map((rec) => {
+            const payload = rec.payload as {
+              exerciseName?: string;
+              message?: string;
+            };
+            return (
+              <Card key={rec.id} className="border-accent">
+                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
+                  Insight · {payload.exerciseName ?? "Your routine"}
+                </p>
+                <p className="mb-3 text-sm">{payload.message}</p>
+                <div className="flex gap-2">
+                  <form
+                    action={resolveRecommendation.bind(null, rec.id, "ACCEPTED")}
+                  >
+                    <Button type="submit" variant="secondary">
+                      Accept
+                    </Button>
+                  </form>
+                  <form
+                    action={resolveRecommendation.bind(null, rec.id, "DISMISSED")}
+                  >
+                    <Button type="submit" variant="ghost">
+                      Dismiss
+                    </Button>
+                  </form>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <Card>
         <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
