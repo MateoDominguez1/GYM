@@ -1,0 +1,452 @@
+// AI Workout Coach — database schema
+// See project docs for the model overview.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum Sex {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum FitnessGoal {
+  GAIN_MUSCLE
+  LOSE_FAT
+  RECOMP
+  GAIN_STRENGTH
+  IMPROVE_CONDITIONING
+  MAINTAIN
+  OTHER
+}
+
+enum RirRpeMode {
+  RIR
+  RPE
+  NONE
+}
+
+enum UnitPreference {
+  KG
+  LB
+}
+
+enum EquipmentType {
+  FULL_GYM
+  BASIC_GYM
+  HOME_GYM
+  DUMBBELLS
+  MACHINES
+  BARBELL
+  BODYWEIGHT
+  OTHER
+}
+
+enum ProgramSource {
+  AI
+  MANUAL
+}
+
+enum PhotoAngle {
+  FRONT
+  SIDE
+  BACK
+}
+
+enum MeasurementType {
+  WAIST
+  CHEST
+  ARM
+  LEG
+  HIP
+  NECK
+  CUSTOM
+}
+
+enum PRType {
+  MAX_WEIGHT
+  MAX_REPS
+  MAX_VOLUME
+  ESTIMATED_1RM
+}
+
+enum GoalMetric {
+  BODY_WEIGHT
+  EXERCISE_WEIGHT
+  BODY_MEASUREMENT
+  WORKOUT_FREQUENCY
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  ABANDONED
+}
+
+enum RecommendationType {
+  WEIGHT_INCREASE
+  WEIGHT_DECREASE
+  MAINTAIN_WEIGHT
+  PLATEAU_DETECTED
+  ROUTINE_ADJUSTMENT
+  EXERCISE_REPLACEMENT
+}
+
+enum RecommendationStatus {
+  PENDING
+  ACCEPTED
+  DISMISSED
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+  REVOKED
+}
+
+enum ResourceType {
+  WORKOUT_ACTIVITY
+  PROGRESS
+  WEIGHT
+  MEASUREMENTS
+  PHOTOS
+  PRS
+}
+
+enum PrivacyLevel {
+  PRIVATE
+  PEOPLE
+  PUBLIC
+}
+
+enum NotificationType {
+  WORKOUT_REMINDER
+  MISSED_WORKOUTS
+  NEW_PR
+  WEEKLY_GOAL
+  CONNECTION_REQUEST
+  CONNECTION_ACCEPTED
+  PARTNER_ACTIVITY
+}
+
+// ---------- Core identity ----------
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  profile               UserProfile?
+  workoutPrograms       WorkoutProgram[]
+  workoutSessions       WorkoutSession[]
+  progressPhotos        ProgressPhoto[]
+  weightEntries         WeightEntry[]
+  bodyMeasurements      BodyMeasurement[]
+  personalRecords       PersonalRecord[]
+  goals                 Goal[]
+  aiRecommendations     AIRecommendation[]
+  notifications         Notification[]
+  connectionPermissions ConnectionPermission[]
+  connectionsInitiated  PersonConnection[]      @relation("ConnectionInitiator")
+  connectionsReceived   PersonConnection[]      @relation("ConnectionReceiver")
+}
+
+model UserProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  age                   Int?
+  sex                   Sex?
+  heightCm              Float?
+  weightKg              Float?
+  weightGoalKg          Float?
+  level                 ExperienceLevel?
+  primaryGoal           FitnessGoal?
+  secondaryGoals        FitnessGoal[]
+  daysPerWeek           Int?
+  trainingDays          Int[] // 0 = Sunday ... 6 = Saturday
+  sessionDurationMin    Int?
+  equipment             EquipmentType[]
+  favoriteExerciseIds   String[]
+  excludedExerciseIds   String[]
+  priorityMuscles       String[]
+  cardioPreference      Boolean          @default(false)
+  limitations           String?
+  rirRpeMode            RirRpeMode       @default(RIR)
+  unitPreference        UnitPreference   @default(KG)
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+}
+
+// ---------- Exercise library ----------
+
+model ExerciseCategory {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  exercises Exercise[]
+}
+
+model Exercise {
+  id              String            @id @default(cuid())
+  name            String
+  categoryId      String?
+  category        ExerciseCategory? @relation(fields: [categoryId], references: [id])
+  muscleGroups    String[]
+  equipment       EquipmentType[]
+  videoUrl        String?
+  defaultTempo    String?
+  isCustom        Boolean           @default(false)
+  createdByUserId String?
+  createdAt       DateTime          @default(now())
+
+  workoutExercises WorkoutExercise[]
+  personalRecords  PersonalRecord[]
+  goals            Goal[]
+
+  @@index([name])
+}
+
+// ---------- Workout programs ----------
+
+model WorkoutProgram {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  active    Boolean       @default(true)
+  source    ProgramSource @default(AI)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  days WorkoutDay[]
+
+  @@index([userId])
+}
+
+model WorkoutDay {
+  id        String @id @default(cuid())
+  programId String
+  program   WorkoutProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  dayOfWeek Int // 0 = Sunday ... 6 = Saturday
+  label     String
+  order     Int    @default(0)
+
+  exercises       WorkoutExercise[]
+  workoutSessions WorkoutSession[]
+
+  @@index([programId])
+}
+
+model WorkoutExercise {
+  id             String     @id @default(cuid())
+  workoutDayId   String
+  workoutDay     WorkoutDay @relation(fields: [workoutDayId], references: [id], onDelete: Cascade)
+  exerciseId     String
+  exercise       Exercise   @relation(fields: [exerciseId], references: [id])
+  order          Int        @default(0)
+  targetSets     Int
+  targetRepsMin  Int
+  targetRepsMax  Int
+  targetWeightKg Float?
+  restSeconds    Int
+  tempo          String?
+  targetRir      Int?
+  targetRpe      Float?
+
+  sets WorkoutSet[]
+
+  @@index([workoutDayId])
+}
+
+// ---------- Training log ----------
+
+model WorkoutSession {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutDayId String?
+  workoutDay   WorkoutDay? @relation(fields: [workoutDayId], references: [id])
+  startedAt    DateTime    @default(now())
+  completedAt  DateTime?
+  durationSec  Int?
+  notes        String?
+
+  sets            WorkoutSet[]
+  personalRecords PersonalRecord[]
+
+  @@index([userId])
+  @@index([userId, startedAt])
+}
+
+model WorkoutSet {
+  id                String          @id @default(cuid())
+  sessionId         String
+  session           WorkoutSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  workoutExerciseId String
+  workoutExercise   WorkoutExercise @relation(fields: [workoutExerciseId], references: [id])
+  setNumber         Int
+  weightKg          Float
+  reps              Int
+  rir               Int?
+  rpe               Float?
+  completed         Boolean         @default(false)
+  notes             String?
+  createdAt         DateTime        @default(now())
+
+  @@index([sessionId])
+  @@index([workoutExerciseId])
+}
+
+// ---------- Body tracking ----------
+
+model ProgressPhoto {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storageKey     String
+  angle          PhotoAngle
+  takenAt        DateTime     @default(now())
+  weightKgAtTime Float?
+  notes          String?
+  privacy        PrivacyLevel @default(PRIVATE)
+  createdAt      DateTime     @default(now())
+
+  @@index([userId, takenAt])
+}
+
+model WeightEntry {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weightKg Float
+  loggedAt DateTime @default(now())
+  note     String?
+
+  @@index([userId, loggedAt])
+}
+
+model BodyMeasurement {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        MeasurementType
+  customLabel String?
+  valueCm     Float
+  loggedAt    DateTime        @default(now())
+
+  @@index([userId, type, loggedAt])
+}
+
+model PersonalRecord {
+  id         String          @id @default(cuid())
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise        @relation(fields: [exerciseId], references: [id])
+  type       PRType
+  value      Float
+  achievedAt DateTime        @default(now())
+  sessionId  String?
+  session    WorkoutSession? @relation(fields: [sessionId], references: [id])
+
+  @@index([userId, exerciseId, type])
+}
+
+model Goal {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metric          GoalMetric
+  exerciseId      String?
+  exercise        Exercise?       @relation(fields: [exerciseId], references: [id])
+  measurementType MeasurementType?
+  targetValue     Float
+  targetDate      DateTime?
+  status          GoalStatus      @default(ACTIVE)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([userId, status])
+}
+
+// ---------- Rule-based recommendations ----------
+// Structured, template-rendered insights (progression, plateau, routine
+// adjustments). No generative AI is involved in producing these.
+
+model AIRecommendation {
+  id         String               @id @default(cuid())
+  userId     String
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       RecommendationType
+  payload    Json
+  status     RecommendationStatus @default(PENDING)
+  createdAt  DateTime             @default(now())
+  resolvedAt DateTime?
+
+  @@index([userId, status])
+}
+
+// ---------- People / privacy ----------
+
+model PersonConnection {
+  id          String           @id @default(cuid())
+  initiatorId String
+  initiator   User             @relation("ConnectionInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  receiverId  String
+  receiver    User             @relation("ConnectionReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  status      ConnectionStatus @default(PENDING)
+  label       String? // optional nickname the initiator sets for the receiver, e.g. "Girlfriend"
+  createdAt   DateTime         @default(now())
+  respondedAt DateTime?
+
+  @@unique([initiatorId, receiverId])
+  @@index([receiverId, status])
+}
+
+// One row per (owner, resourceType). Governs what ANY of the owner's
+// accepted connections may see of that resource type — not per-connection.
+model ConnectionPermission {
+  id           String       @id @default(cuid())
+  ownerId      String
+  owner        User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  resourceType ResourceType
+  level        PrivacyLevel @default(PRIVATE)
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([ownerId, resourceType])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  payload   Json?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read])
+}
